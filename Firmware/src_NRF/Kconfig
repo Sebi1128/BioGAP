@@ -439,20 +439,23 @@ if BIOGAP_LOWPOWER
 
 config BIOGAP_LOWPOWER_ADV_TIMEOUT_S
 	int "Advertising window before sleep (s)"
-	default 600
+	default 300
 	range 5 86400
 	help
 	  Restarts every time advertising starts (boot, wake, disconnect).
 
 choice BIOGAP_LOWPOWER_TAP_MODE
 	prompt "IMU accelerometer mode while asleep"
-	default BIOGAP_LOWPOWER_TAP_HP_480HZ
+	default BIOGAP_LOWPOWER_TAP_LP1_240HZ
+	help
+	  Measured without shields (PPK2, 3.7 V): sleep 128 uA in LP1 240 Hz,
+	  195 uA in HP 480 Hz; double taps woke the board 6/6 in both modes.
 
 config BIOGAP_LOWPOWER_TAP_HP_480HZ
 	bool "High-performance, 480 Hz (ST's recommended minimum for tap)"
 
 config BIOGAP_LOWPOWER_TAP_LP1_240HZ
-	bool "Low-power mode 1, 240 Hz (lower current, tap reliability to verify)"
+	bool "Low-power mode 1, 240 Hz"
 
 endchoice
 
