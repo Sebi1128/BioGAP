@@ -418,6 +418,81 @@ config PMIC_NOISE_TEST
 	  bsp/pmic_noise_test.c to identify the culprit.
 	  Do not enable in production builds.
 
+menu "Low power"
+
+config BIOGAP_LOWPOWER
+	bool "Sleep after an advertising window, wake on an IMU double tap"
+	default n
+	select POWEROFF
+	select HWINFO
+	help
+	  Without a BLE connection the board advertises for
+	  BIOGAP_LOWPOWER_ADV_TIMEOUT_S, then switches every PMIC rail off,
+	  arms the LSM6DSV16BX for a double tap on INT1 (P0.23) and enters
+	  nRF5340 System OFF. A double tap (or S1, see
+	  BIOGAP_LOWPOWER_WAKE_BUTTON) resets the chip, which boots normally
+	  into a new advertising window. GO_TO_SLEEP (24) sleeps at once.
+	  The board stays awake while a stream or SD recording runs, in the
+	  WiFi medium, and when the IMU cannot be armed.
+
+if BIOGAP_LOWPOWER
+
+config BIOGAP_LOWPOWER_ADV_TIMEOUT_S
+	int "Advertising window before sleep (s)"
+	default 600
+	range 5 86400
+	help
+	  Restarts every time advertising starts (boot, wake, disconnect).
+
+choice BIOGAP_LOWPOWER_TAP_MODE
+	prompt "IMU accelerometer mode while asleep"
+	default BIOGAP_LOWPOWER_TAP_HP_480HZ
+
+config BIOGAP_LOWPOWER_TAP_HP_480HZ
+	bool "High-performance, 480 Hz (ST's recommended minimum for tap)"
+
+config BIOGAP_LOWPOWER_TAP_LP1_240HZ
+	bool "Low-power mode 1, 240 Hz (lower current, tap reliability to verify)"
+
+endchoice
+
+config BIOGAP_LOWPOWER_TAP_THS
+	int "Double-tap threshold (steps of 62.5 mg at +/-2 g)"
+	default 12
+	range 1 31
+
+config BIOGAP_LOWPOWER_TAP_DUR
+	hex "TAP_DUR register (DUR[7:4], QUIET[3:2], SHOCK[1:0])"
+	default 0x3e if BIOGAP_LOWPOWER_TAP_LP1_240HZ
+	default 0x7f
+	range 0x00 0xff
+	help
+	  Defaults give about the same time windows in both modes:
+	  480 Hz 0x7f: DUR 467 ms, QUIET 25 ms, SHOCK 50 ms.
+	  240 Hz 0x3e: DUR 400 ms, QUIET 50 ms, SHOCK 67 ms.
+
+config BIOGAP_LOWPOWER_IMU_WCLK_PU_DIS
+	bool "Disable the IMU's TDM WCLK pull-up while asleep"
+	default n
+	help
+	  WCLK goes to the unpowered GAP9. Measure the sleep current with
+	  and without the pull-up.
+
+config BIOGAP_LOWPOWER_WAKE_BUTTON
+	bool "Also wake on S1 (soft_RST, P0.26 low)"
+	default y
+
+config BIOGAP_LOWPOWER_STAY_ON_SYSTEM_ON
+	bool "Debug: do the whole sleep entry but stay in System ON"
+	default n
+	help
+	  Pins and rails are left as in sleep, so they can be read over
+	  J-Link. A reset is needed to leave this state.
+
+endif # BIOGAP_LOWPOWER
+
+endmenu
+
 menu "State Machine Configuration"
 
 config STATE_MACHINE_USE_CPU_IDLE

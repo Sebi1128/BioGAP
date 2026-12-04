@@ -140,6 +140,42 @@ int lsm6dsv16bx_stop_sampling(void);
 uint32_t lsm6dsv16bx_actual_odr_mhz(void);
 
 /*==============================================================================
+ * Double-tap wake (System OFF)
+ *============================================================================*/
+
+/** @brief TAP_SRC bit set when a double tap was detected */
+#define LSM6DSV16BX_TAP_SRC_DOUBLE_TAP 0x20U
+
+/** @brief Accelerometer setup while the nRF5340 is off */
+typedef struct {
+  uint8_t ctrl1;    /**< CTRL1 (accel ODR + mode), written last: starts sampling */
+  uint8_t tap_ths;  /**< Per-axis threshold, 5 bit, FS_XL/32 per LSB (+/-2 g) */
+  uint8_t tap_dur;  /**< TAP_DUR: DUR[7:4], QUIET[3:2], SHOCK[1:0] */
+  bool wclk_pu_dis; /**< PIN_CTRL.TDM_WCLK_PU_DIS (WCLK goes to the unpowered GAP9) */
+} lsm6dsv16bx_tap_wake_cfg_t;
+
+/**
+ * @brief Arm the accelerometer for a latched double-tap interrupt on INT1
+ *
+ * - Gyro off, FIFO bypass, +/-2 g, nothing else on INT1
+ * - Tap on X/Y/Z, latched (LIR): INT1 stays high until TAP_SRC is read
+ * - Overwrites the streaming setup: only call while not streaming. The
+ *   reset in lsm6dsv16bx_sensor_init() restores the defaults at boot.
+ *
+ * @return 0 on success, -ENODEV if the sensor was not initialized, -EIO on
+ *         an I2C error
+ */
+int lsm6dsv16bx_tap_wake_arm(const lsm6dsv16bx_tap_wake_cfg_t *cfg);
+
+/**
+ * @brief Read TAP_SRC, which also releases a latched tap interrupt
+ *
+ * @param[out] tap_src Register value (LSM6DSV16BX_TAP_SRC_DOUBLE_TAP, ...)
+ * @return 0 on success, -ENODEV if not initialized, -EIO on an I2C error
+ */
+int lsm6dsv16bx_tap_src_read(uint8_t *tap_src);
+
+/*==============================================================================
  * Data Reading
  *============================================================================*/
 

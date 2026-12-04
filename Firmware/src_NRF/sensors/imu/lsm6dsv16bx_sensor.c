@@ -227,6 +227,14 @@ int lsm6dsv16bx_sensor_init(void) {
   }
   LOG_INF("LSM6DSV16BX ID: 0x%02X", sensor_id);
 
+  /* A double tap latched before this boot is what woke the board from
+   * System OFF (CONFIG_BIOGAP_LOWPOWER); the reset below drops it */
+  uint8_t tap_src;
+  if (lsm6dsv16bx_ctx.read_reg(lsm6dsv16bx_ctx.handle, LSM6DSV16BX_TAP_SRC, &tap_src, 1) == 0 &&
+      (tap_src & LSM6DSV16BX_TAP_SRC_DOUBLE_TAP) != 0U) {
+    LOG_INF("LSM6DSV16BX double tap latched (TAP_SRC 0x%02X)", tap_src);
+  }
+
   /* Reset sensor to default configuration */
   LOG_INF("Resetting LSM6DSV16BX to default configuration...");
   error = lsm6dsv16bx_reset_set(&lsm6dsv16bx_ctx, LSM6DSV16BX_RESTORE_CTRL_REGS);
@@ -389,6 +397,64 @@ int lsm6dsv16bx_stop_sampling(void) {
   fifo_pairing_reset();
 
   LOG_INF("LSM6DSV16BX sampling stopped");
+  return 0;
+}
+
+/*==============================================================================
+ * Public Functions - Double-tap wake
+ *============================================================================*/
+
+int lsm6dsv16bx_tap_wake_arm(const lsm6dsv16bx_tap_wake_cfg_t *cfg) {
+  if (!sensor_initialized) {
+    return -ENODEV;
+  }
+
+  /* AN5845 5.5. Accel off while it is set up; CTRL1 last starts it. */
+  const uint8_t regs[][2] = {
+      {LSM6DSV16BX_CTRL1, 0x00},            /* accel power-down */
+      {LSM6DSV16BX_CTRL2, 0x00},            /* gyro power-down */
+      {LSM6DSV16BX_FIFO_CTRL4, 0x00},       /* FIFO bypass */
+      {LSM6DSV16BX_INT1_CTRL, 0x00},        /* no FIFO/DRDY on INT1 */
+      {LSM6DSV16BX_CTRL8, 0x00},            /* +/-2 g */
+      {LSM6DSV16BX_TAP_CFG0, 0x0F},         /* LIR, tap on X/Y/Z */
+      {LSM6DSV16BX_TAP_CFG1, cfg->tap_ths}, /* TAP_THS_Z */
+      {LSM6DSV16BX_TAP_CFG2, cfg->tap_ths}, /* TAP_THS_Y */
+      {LSM6DSV16BX_TAP_THS_6D, cfg->tap_ths}, /* TAP_THS_X */
+      {LSM6DSV16BX_TAP_DUR, cfg->tap_dur},
+      {LSM6DSV16BX_WAKE_UP_THS, 0x80},      /* SINGLE_DOUBLE_TAP: double tap enabled */
+      {LSM6DSV16BX_MD1_CFG, 0x08},          /* INT1_DOUBLE_TAP */
+      {LSM6DSV16BX_FUNCTIONS_ENABLE, 0x80}, /* INTERRUPTS_ENABLE */
+  };
+
+  for (size_t i = 0; i < ARRAY_SIZE(regs); i++) {
+    if (lsm6dsv16bx_ctx.write_reg(lsm6dsv16bx_ctx.handle, regs[i][0], &regs[i][1], 1) != 0) {
+      LOG_ERR("Tap wake: write 0x%02X failed", regs[i][0]);
+      return -EIO;
+    }
+  }
+
+  uint8_t pin_ctrl;
+  if (lsm6dsv16bx_ctx.read_reg(lsm6dsv16bx_ctx.handle, LSM6DSV16BX_PIN_CTRL, &pin_ctrl, 1) != 0) {
+    return -EIO;
+  }
+  pin_ctrl = cfg->wclk_pu_dis ? (pin_ctrl | BIT(7)) : (pin_ctrl & ~BIT(7));
+  if (lsm6dsv16bx_ctx.write_reg(lsm6dsv16bx_ctx.handle, LSM6DSV16BX_PIN_CTRL, &pin_ctrl, 1) != 0 ||
+      lsm6dsv16bx_ctx.write_reg(lsm6dsv16bx_ctx.handle, LSM6DSV16BX_CTRL1, &cfg->ctrl1, 1) != 0) {
+    return -EIO;
+  }
+
+  LOG_INF("LSM6DSV16BX double-tap wake armed (CTRL1 0x%02X, THS %u, DUR 0x%02X)", cfg->ctrl1,
+          cfg->tap_ths, cfg->tap_dur);
+  return 0;
+}
+
+int lsm6dsv16bx_tap_src_read(uint8_t *tap_src) {
+  if (!sensor_initialized) {
+    return -ENODEV;
+  }
+  if (lsm6dsv16bx_ctx.read_reg(lsm6dsv16bx_ctx.handle, LSM6DSV16BX_TAP_SRC, tap_src, 1) != 0) {
+    return -EIO;
+  }
   return 0;
 }
 

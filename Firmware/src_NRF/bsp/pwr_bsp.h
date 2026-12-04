@@ -86,6 +86,18 @@ int wulpus_power_on(void);
  */
 int mmwave_shield_power_on(void);
 
+/**
+ * @brief Switch every PMIC rail off (VA0/VA1, then VD0-VD2), with active
+ *        discharge.
+ *
+ * All five rails only feed the shield connector, so this is the sleep state
+ * (CONFIG_BIOGAP_LOWPOWER). The PMIC keeps the setting through nRF System OFF;
+ * pwr_init() at the next boot resets it.
+ *
+ * @return 0 on success, -EIO if a rail write failed (the others are still tried)
+ */
+int pwr_rails_all_off(void);
+
 
 extern bool flag_isr_soft_reset;
 

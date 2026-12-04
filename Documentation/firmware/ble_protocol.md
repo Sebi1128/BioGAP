@@ -15,7 +15,7 @@ The BioGAP firmware uses a custom command protocol over the Nordic UART Service 
 | 19 | `STOP_EEG_STREAMING` | Stop EEG acquisition |
 | 20 | `SET_BOARD_STATE` | Set operating mode (Nordic/GAP9) |
 | 21 | `RESET_BOARD` | Reset the board |
-| 24 | `GO_TO_SLEEP` | Enter low-power sleep mode |
+| 24 | `GO_TO_SLEEP` | With `CONFIG_BIOGAP_LOWPOWER`: disconnect and enter System OFF (IMU double tap or S1 wakes it), ignored while a stream or SD recording runs. Without it: no-op. No reply |
 | 26 | `START_MIC_STREAMING` | Start PDM microphone capture |
 | 27 | `STOP_MIC_STREAMING` | Stop microphone |
 | 31 | `START_STREAMING_ALL` | Start all sensors with barrier synchronization |

@@ -56,6 +56,7 @@
 
 #include "afe/ads_appl.h"
 #include "ble/ble_appl.h"
+#include "bsp/lowpower/lowpower.h"
 
 LOG_MODULE_REGISTER(main_bluetooth, LOG_LEVEL_DBG);
 
@@ -196,6 +197,10 @@ static const struct bt_data sd[] = {
 static void advertise(struct k_work *work) {
   int err;
 
+  if (lowpower_entering_sleep()) {
+    return;
+  }
+
   bt_le_adv_stop();
 
   err = bt_le_adv_start(BT_LE_ADV_CONN, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
@@ -205,6 +210,7 @@ static void advertise(struct k_work *work) {
   }
 
   LOG_INF("Bluetooth advertising started");
+  lowpower_adv_started();
 }
 
 static void connected(struct bt_conn *conn, uint8_t err) {
@@ -219,6 +225,7 @@ static void connected(struct bt_conn *conn, uint8_t err) {
   LOG_INF("Connected %s", addr);
 
   current_conn = bt_conn_ref(conn);
+  lowpower_connected();
 
   /* *** Request new connection parameters right away *** */
   int ret = bt_conn_le_param_update(conn, conn_param);
@@ -551,6 +558,25 @@ uint32_t ble_get_imu_packets_sent(void) {
 
 bool ble_is_connected(void) {
   return (current_conn != NULL);
+}
+
+int ble_shutdown(void) {
+  (void)bt_le_adv_stop();
+
+  struct bt_conn *conn = current_conn;
+  if (conn != NULL) {
+    int err = bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+    if (err) {
+      LOG_WRN("Disconnect failed: %d", err);
+    }
+    /* disconnected() clears current_conn; the host learns about it before the radio stops */
+    for (int i = 0; i < 100 && current_conn != NULL; i++) {
+      k_msleep(10);
+    }
+  }
+
+  /* Network core idle before System OFF (nRF5340 PS) */
+  return bt_disable();
 }
 
 /*==============================================================================

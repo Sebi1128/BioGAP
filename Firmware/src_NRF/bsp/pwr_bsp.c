@@ -256,6 +256,28 @@ int mmwave_shield_power_on(void) {
     return err ? -EIO : 0;
 }
 
+int pwr_rails_all_off(void) {
+    struct max77654_conf *pmic_conf = &pmic_h.conf;
+    int err = 0;
+
+    /* LDOs first: VA0 is post-regulated from VD0 */
+    static const char *const ldo_names[] = {"VA0 off", "VA1 off"};
+    for (int i = 0; i < 2; i++) {
+        pmic_conf->ldo_conf[i].en = MAX77654_REG_OFF;
+        pmic_conf->ldo_conf[i].active_discharge = true;
+        err |= pwr_rail_config_ldo((max77654_ldo_t)i, ldo_names[i]);
+    }
+
+    static const char *const sbb_names[] = {"VD0 off", "VD1 off", "VD2 off"};
+    for (int i = 0; i < 3; i++) {
+        pmic_conf->sbb_conf[i].en = MAX77654_REG_OFF;
+        pmic_conf->sbb_conf[i].active_discharge = true;
+        err |= pwr_rail_config_sbb((max77654_sbb_t)i, sbb_names[i]);
+    }
+
+    return err ? -EIO : 0;
+}
+
 int pwr_bsp_start() {
   // Configure PMIC
   struct max77654_conf *pmic_conf = &pmic_h.conf;

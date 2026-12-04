@@ -32,6 +32,7 @@
 #include <zephyr/logging/log.h>
 #include "ble/ble_appl.h"
 #include "ble/bluetooth.h"
+#include "bsp/lowpower/lowpower.h"
 #include "sensors/eeg/eeg_appl.h"
 #include "sensors/emg/emg_appl.h"
 #include "sensors/imu/imu_appl.h"
@@ -269,7 +270,9 @@ void handle_connectivity_command(const uint8_t *data, uint16_t size) {
     break;
 
   case GO_TO_SLEEP:
-    LOG_DBG("Ping GO_TO_SLEEP");
+    LOG_INF("Ping GO_TO_SLEEP");
+    /* No-op without CONFIG_BIOGAP_LOWPOWER */
+    lowpower_request_sleep();
     break;
 
 

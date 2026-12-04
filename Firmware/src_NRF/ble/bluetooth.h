@@ -158,6 +158,17 @@ void start_bluetooth_adverts(void);
  */
 bool ble_is_connected(void);
 
+/**
+ * @brief Stop BLE before System OFF
+ *
+ * Stops advertising, disconnects (waits up to 1 s for the disconnect) and
+ * disables the stack, so the network core is idle. Advertising is not
+ * restarted by the disconnect while lowpower_entering_sleep() is true.
+ *
+ * @return 0 on success, else the bt_disable() error
+ */
+int ble_shutdown(void);
+
 /*==============================================================================
  * Function Declarations - Data Transmission
  *============================================================================*/
