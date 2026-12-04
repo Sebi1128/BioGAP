@@ -38,7 +38,7 @@ The BioGAP firmware uses a custom command protocol over the Nordic UART Service 
 | 49 | `CHANGE_IFGAIN_MMWAVE` | Set radar IF gain; takes one value byte (dB) |
 | 50 | `CHANGE_TXPOWER_MMWAVE` | Set radar TX power; takes one value byte (0-31) |
 | 51 | `CHANGE_FPS_MMWAVE` | Set radar frame rate; takes one value byte (fps) |
-| 52 | `SET_BOARD_CONFIG` | Select the communication medium, only while idle; payload `[1]` medium 1 BLE / 2 WiFi / 3 SD / 4 SD + BLE / 5 SD + BLE preview, `[2]` ExG 1 EMG / 2 EEG / 3 none (WiFi power sequencing); exactly 3 bytes. Reply `[0x34, result, active_medium]`, result 1 OK / 2 busy (stream running) / 3 HW missing or bring-up failed / 4 not compiled in. BLE at every boot |
+| 52 | `SET_BOARD_CONFIG` | Select the communication medium, only while idle; payload `[1]` medium 1 BLE / 2 WiFi / 3 SD / 4 SD + BLE / 5 SD + BLE preview / 6 USB, `[2]` ExG 1 EMG / 2 EEG / 3 none (WiFi power sequencing); exactly 3 bytes. Reply `[0x34, result, active_medium]`, result 1 OK / 2 busy (stream running) / 3 HW missing or bring-up failed / 4 not compiled in. BLE at every boot |
 | 53 | `START_EMG_IMU_STREAMING` | Start EMG + IMU together (sync barrier); payload: 5-byte ADS config. For EMG + US + IMU, send the WULPUS sequence (41 + MSP430 packages) first |
 | 54 | `STOP_EMG_IMU_STREAMING` | Stop EMG + IMU |
 | 57 | `START_SENSE_STREAMING` | Arm the Sense-Trigger SENSE input; `[1]` edge 1/2/3 (rising/falling/both), optional `[2]` TRIGGER level 1 = low / 2 = high (`CONFIG_SENSOR_SENSE_TRIGGER`) |
@@ -47,6 +47,24 @@ The BioGAP firmware uses a custom command protocol over the Nordic UART Service 
 The canonical list is [`ble/ble_commands.h`](../../Firmware/src_NRF/ble/ble_commands.h) — check it before
 assigning a new code, since several of the codes above only exist in
 shield-specific builds and are easy to miss.
+
+## USB transport (medium 6)
+
+With `CONFIG_BIOGAP_USB_STREAM` (on in `prj.conf`) the micro-USB port carries the same
+protocol: a CDC-ACM serial port, VID `0x1915` / PID `0x5B10`, product "BioGAP"
+(MCUboot's 2 s serial-recovery window and the BLE dongle use PID `0x520F`).
+
+- Device → host: the BLE packets byte for byte, back to back, as the BLE dongle outputs them.
+  A WULPUS frame (4 × 211 bytes) is sent whole or not at all. The device sends only
+  while the host has the port open (DTR set).
+- Host → device: one SLIP frame (RFC 1055) per command: `0xC0`, payload, `0xC0`, with `0xC0`
+  escaped as `0xDB 0xDC` and `0xDB` as `0xDB 0xDD`. The payload is what would be written
+  to NUS RX (1–234 bytes, e.g. `[52, 6, 3]` or a raw MSP430 package).
+- Replies go back to the channel the command came from. Stream data goes to USB only with
+  medium 6; `[52, 6, exg]` answers result 3 while no host has the port open. When the
+  host closes the port, the medium returns to BLE once no stream runs.
+- USB ties the electrodes' ground to the host computer. For recordings on people, run the
+  laptop on battery or use a USB isolator.
 
 ## Command Flow Examples
 

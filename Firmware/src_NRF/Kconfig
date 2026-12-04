@@ -312,6 +312,27 @@ config WI_FI
 	  device on the bus gets its own software-toggled CS GPIO (see
 	  spi/spi_a.h and wifi_sd_shield/wifi_sd_shield_inits.c).
 
+config BIOGAP_USB_STREAM
+	bool "Stream data and take commands over the nRF5340's USB (CDC-ACM)"
+	default n
+	depends on USB_CDC_ACM
+	select UART_LINE_CTRL
+	help
+	  Uses the board's CDC-ACM port (cdc_acm_uart0) as a second channel
+	  next to BLE (usb/usb_appl.c). Commands arrive as SLIP frames and are
+	  answered on USB; stream data goes to USB with communication medium 6
+	  (SET_BOARD_CONFIG). The packets are the BLE packets, byte for byte.
+	  Nothing changes until a host opens the port and selects medium 6.
+	  The port must not also carry the console (CONFIG_UART_CONSOLE=n).
+
+config BIOGAP_USB_TX_BUF_SIZE
+	int "USB stream TX buffer (bytes)"
+	default 16384
+	depends on BIOGAP_USB_STREAM
+	help
+	  Buffers stream data while the host or the USB bus is slow. Packets
+	  that do not fit are dropped whole and counted.
+
 config DUMMY_SENSOR
 	bool "Dummy sensor (synthetic ExG-shaped data, no hardware required)"
 	default n

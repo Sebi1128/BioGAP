@@ -54,7 +54,8 @@ void handle_connectivity_command(const uint8_t *data, uint16_t size);
 
 /**
  * @brief Send a command reply on the channel the command came from.
- * - from the BLE receive thread -> BLE, in every medium
+ * - from the BLE receive thread -> BLE (USB if the command came from USB),
+ *   in every medium
  * - otherwise: ESP relay in WIFI mode, BLE in all other media
  * - never to SD (only stream data follows the medium)
  *
@@ -82,5 +83,12 @@ void dispatch_data(uint8_t *data, uint16_t size);
  * @param size Number of bytes in data.
  */
 void dispatch_stream_data(uint8_t *data, uint16_t size);
+
+/**
+ * @brief Stream packet of a BLE-only sensor (mmWave, PPG): USB with medium
+ * USB, otherwise BLE as before (not to SD or WiFi). ISR-safe like
+ * dispatch_stream_data().
+ */
+void dispatch_link_data(uint8_t *data, uint16_t size);
 
 #endif // COMMAND_DISPATCHER_H

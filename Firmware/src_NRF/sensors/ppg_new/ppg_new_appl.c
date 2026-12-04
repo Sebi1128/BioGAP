@@ -33,6 +33,7 @@
 #include "maxm86161.h"
 #include "maxm86161_i2c.h"
 #include "ble/ble_appl.h"
+#include "core/command_dispatcher.h"
 
 #include <string.h>
 #include <zephyr/kernel.h>
@@ -331,7 +332,7 @@ static void ppg_send_combined_packet(void)
     }
 
     /* No trailer byte — fixed-size packet; decoder uses sensor_mask to find data end. */
-    add_data_to_send_buffer(ppg_tx_buf, PPG_BLE_PKT_SIZE);
+    dispatch_link_data(ppg_tx_buf, PPG_BLE_PKT_SIZE);
 }
 
 /*==============================================================================

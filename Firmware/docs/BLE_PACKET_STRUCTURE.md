@@ -67,6 +67,26 @@ The host distinguishes packet types by the **first byte (header)** combined with
 the **total length**. Several sensor packets deliberately share a 211-byte size
 so a single stream can carry a mix (e.g. ExG + WULPUS) and be demuxed by header.
 
+### USB transport (medium 6)
+
+With `CONFIG_BIOGAP_USB_STREAM` the board's micro-USB port is a second channel
+(`usb/usb_appl.c`): a CDC-ACM serial port, VID `0x1915` / PID `0x5B10`, product
+"BioGAP". MCUboot's serial recovery (first 2 s after reset) and the BLE dongle
+keep PID `0x520F`.
+
+| Direction | Format |
+|---|---|
+| device → host | The packets of this document, byte for byte, back to back: exactly what the BLE dongle outputs. A WULPUS frame is its four 211-byte chunks, sent whole or not at all |
+| host → device | One SLIP frame (RFC 1055) per command: `0xC0`, payload, `0xC0`; in the payload `0xC0` → `0xDB 0xDC`, `0xDB` → `0xDB 0xDD`. The payload is what the host would write to NUS RX (1–234 bytes) |
+
+- The device only sends while the host has the port open (DTR set).
+- Replies go to the channel the command came from (USB or BLE), whatever the medium.
+- Stream data goes to USB only with medium 6 (`[52, 6, exg]`), which is refused with
+  result 3 while no host has the port open. When the host closes the port, the
+  medium returns to BLE as soon as no stream is running.
+- Bytes before the first `0xC0`, frames longer than 234 bytes and invalid escapes
+  are dropped (counted in the RTT log).
+
 ### Packet dispatch table
 
 | Header byte | Trailer | Length (B) | Packet type | Direction |
@@ -530,7 +550,7 @@ characteristic, optionally followed by a config payload. Defined in
 | 49 | `CHANGE_IFGAIN_MMWAVE` | `[1]`: IF gain in dB | set radar IF gain |
 | 50 | `CHANGE_TXPOWER_MMWAVE` | `[1]`: 0–31 | set radar TX power |
 | 51 | `CHANGE_FPS_MMWAVE` | `[1]`: 25 / 50 / 100 / 150 / 200 | set radar frame rate |
-| 52 | `SET_BOARD_CONFIG` | `[1]` medium 1 BLE / 2 WiFi / 3 SD / 4 SD + BLE / 5 SD + BLE preview; `[2]` ExG 1 EMG / 2 EEG / 3 none; exactly 3 bytes | → `[0x34, result, active_medium]`; result 1 OK / 2 busy / 3 HW missing or bring-up failed / 4 not compiled in; only while idle, BLE at boot |
+| 52 | `SET_BOARD_CONFIG` | `[1]` medium 1 BLE / 2 WiFi / 3 SD / 4 SD + BLE / 5 SD + BLE preview / 6 USB; `[2]` ExG 1 EMG / 2 EEG / 3 none; exactly 3 bytes | → `[0x34, result, active_medium]`; result 1 OK / 2 busy / 3 HW missing or bring-up failed / 4 not compiled in; only while idle, BLE at boot |
 | 53 | `START_EMG_IMU_STREAMING` | `[1..5]`: ADS config | start EMG + IMU (synced); EMG + US + IMU: WULPUS sequence (41 …) first |
 | 54 | `STOP_EMG_IMU_STREAMING` | — | stop EMG + IMU |
 | 57 | `START_SENSE_STREAMING` | `[1]`: edge 1/2/3 (rising/falling/both, default 1); `[2]` optional TRIGGER level 1 = low, 2 = high | arm SENSE, then set TRIGGER |

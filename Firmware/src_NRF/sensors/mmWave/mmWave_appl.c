@@ -47,6 +47,7 @@
 #include <zephyr/toolchain.h>
 
 #include "ble/ble_appl.h"
+#include "core/command_dispatcher.h"
 #include "bsp/pwr_bsp.h"
 #include "sensors/mmWave/driver/xensiv_bgt60trxx.h"
 /* Declares the platform callbacks implemented below, so the compiler checks
@@ -487,7 +488,7 @@ static void mmwave_send_payload(const uint8_t *data, uint32_t data_len) {
              MMWAVE_PAYLOAD_SIZE - chunk_len);
     }
 
-    add_data_to_send_buffer(mmWave_tx_buf, MMWAVE_PACKET_SIZE);
+    dispatch_link_data(mmWave_tx_buf, MMWAVE_PACKET_SIZE);
   }
 }
 

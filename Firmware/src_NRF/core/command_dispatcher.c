@@ -60,6 +60,9 @@ uint16_t esp_spi_packet_size = 0; // Global variable to hold the size of the cur
 #include <errno.h>
 #include "sensors/sense_trigger/sense_trigger_appl.h"
 #endif
+#if defined(CONFIG_BIOGAP_USB_STREAM)
+#include "usb/usb_appl.h"
+#endif
 
 uint8_t ads_config[5] = {6, 5, 2, 4, 0x10};      // For Exg Data. Hard-coded config with square wave
 bool wulpus_restart_rcv = false;
@@ -80,10 +83,17 @@ static inline void dispatch_to_sd(uint8_t *data, uint16_t size) {
 }
 
 /* Command replies go back on the channel the command came from, never to SD:
- * - BLE receive thread -> BLE (every medium, incl. WIFI: e.g. SET_BOARD_CONFIG)
+ * - BLE receive thread -> BLE (every medium, incl. WIFI: e.g. SET_BOARD_CONFIG),
+ *   or USB if the command came from USB
  * - else: ESP relay in WIFI mode, BLE otherwise
  * Only stream data follows the medium (dispatch_stream_data()). */
 void dispatch_data(uint8_t *data, uint16_t size) {
+#if defined(CONFIG_BIOGAP_USB_STREAM)
+  if (k_current_get() == ble_receive_tid && ble_data_available.src == CMD_SRC_USB) {
+    usb_stream_put(data, size);
+    return;
+  }
+#endif
 #if defined(CONFIG_WI_FI)
   if (communication_medium == WIFI && k_current_get() != ble_receive_tid) {
     add_data_to_esp_send_buffer(data, size);
@@ -125,10 +135,25 @@ void dispatch_stream_data(uint8_t *data, uint16_t size) {
       add_data_to_send_buffer(data, size);
     }
     break;
+#if defined(CONFIG_BIOGAP_USB_STREAM)
+  case USB:
+    usb_stream_put(data, size);
+    break;
+#endif
   default:
     LOG_ERR("dispatch_stream_data(): invalid or unsupported communication_medium %d", communication_medium);
     break;
   }
+}
+
+void dispatch_link_data(uint8_t *data, uint16_t size) {
+#if defined(CONFIG_BIOGAP_USB_STREAM)
+  if (communication_medium == USB) {
+    usb_stream_put(data, size);
+    return;
+  }
+#endif
+  add_data_to_send_buffer(data, size);
 }
 
 /**

@@ -57,13 +57,19 @@ typedef struct {
 
 #include "ble/ble_commands.h"
 
+/* Channel a command came from; its replies go back there (dispatch_data()) */
+#define CMD_SRC_BLE 0
+#define CMD_SRC_USB 1
+
 /**
  * @brief BLE NUS received data structure
- * 
- * Holds data received from the BLE Nordic UART Service.
+ *
+ * Holds data received from the BLE Nordic UART Service (or one USB SLIP
+ * frame, src CMD_SRC_USB).
  */
 typedef struct {
   bool available;
+  uint8_t src;
   int size;
   uint8_t data[BLE_PCKT_RECEIVE_SIZE];
 } ble_nus_data_t;
@@ -81,7 +87,8 @@ typedef struct {
 
 extern ble_nus_data_t ble_data_available;
 extern struct k_msgq nus_rx_msgq;
-/* BLE receive thread: command replies from it go back over BLE (dispatch_data()) */
+/* BLE receive thread, the command thread for BLE and USB: replies from it go
+ * back to the command's channel (dispatch_data()) */
 #include <zephyr/kernel.h>
 extern const k_tid_t ble_receive_tid;
 

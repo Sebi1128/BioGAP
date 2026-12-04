@@ -62,6 +62,9 @@
 #include "wifi_sd_shield/wifi_sd_shield_appl.h"
 #include "wifi_sd_shield/wifi_sd_shield_inits.h"
 #endif
+#if defined(CONFIG_BIOGAP_USB_STREAM)
+#include "usb/usb_appl.h"
+#endif
 #if defined(CONFIG_NRF_SD)
 #include "sd_card/sd_card_init.h"
 #include <zephyr/device.h>
@@ -293,6 +296,18 @@ uint8_t medium_set(uint8_t medium, uint8_t exg) {
     return BOARD_CFG_RESULT_NOT_COMPILED;
 #endif
 
+  case USB:
+#if defined(CONFIG_BIOGAP_USB_STREAM)
+    if (!usb_host_ready()) {
+      LOG_ERR("USB refused: no host has the USB port open");
+      return BOARD_CFG_RESULT_HW_FAIL;
+    }
+    break;
+#else
+    LOG_ERR("USB requested, but CONFIG_BIOGAP_USB_STREAM is not compiled into this firmware");
+    return BOARD_CFG_RESULT_NOT_COMPILED;
+#endif
+
   default:
     LOG_ERR("SET_BOARD_CONFIG: invalid medium %u", medium);
     return BOARD_CFG_RESULT_NOT_COMPILED;
@@ -304,6 +319,16 @@ uint8_t medium_set(uint8_t medium, uint8_t exg) {
           medium == WIFI       ? "WiFi/SD shield" :
           medium == SD         ? "SD shield" :
           medium == SD_AND_BLE ? "SD shield + BLE" :
+          medium == USB        ? "USB" :
                                  "SD shield + BLE preview");
   return BOARD_CFG_RESULT_OK;
 }
+
+#if defined(CONFIG_BIOGAP_USB_STREAM)
+void medium_usb_host_lost(void) {
+  if (communication_medium == USB && medium_streams_idle()) {
+    communication_medium = BLE;
+    LOG_INF("USB host gone: communication medium back to BLE");
+  }
+}
+#endif

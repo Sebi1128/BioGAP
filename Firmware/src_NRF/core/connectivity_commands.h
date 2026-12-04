@@ -83,7 +83,7 @@
 
 /* Runtime communication medium (core/medium.c). Accepted only while idle.
  *   [52, medium, exg]   exactly 3 bytes, all 1-based (0x00 vanishes in the dongle)
- *     medium: data_save_medium below (1 BLE .. 5 SD + BLE preview)
+ *     medium: data_save_medium below (1 BLE .. 5 SD + BLE preview, 6 USB)
  *     exg:    BOARD_CFG_EXG_* (WiFi power sequencing only)
  *   reply [0x34, result, active_medium] on the channel the command came from
  *     result: BOARD_CFG_RESULT_*
@@ -144,6 +144,10 @@ typedef enum {
   /* SD gets everything; BLE gets a thinned sanity-check stream
    * (core/ble_preview.h, CONFIG_BLE_PREVIEW_*) */
   SD_AND_BLE_PREVIEW = 5,
+  /* USB CDC-ACM port (CONFIG_BIOGAP_USB_STREAM, usb/usb_appl.h): the BLE
+   * packets byte for byte. Needs a host with the port open (else HW_FAIL);
+   * back to BLE when that host goes away while idle. */
+  USB = 6,
 } data_save_medium;
 
 /* Defined in core/medium.c: BLE at boot, changed only by SET_BOARD_CONFIG

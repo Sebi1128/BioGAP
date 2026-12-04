@@ -130,7 +130,7 @@ void process_received_data_thread(void *arg1, void *arg2, void *arg3) {
     /* Blocks until the next NUS message; the queue preserves every message
      * even while a previous command keeps this thread busy. */
     k_msgq_get(&nus_rx_msgq, &ble_data_available, K_FOREVER);
-    LOG_INF("Received data from BLE");
+    LOG_INF("Received data from %s", ble_data_available.src == CMD_SRC_USB ? "USB" : "BLE");
 
     // Skip processing in programming mode
     if (system_status_get_board_state() == STATE_PROGRAM_WOLF)

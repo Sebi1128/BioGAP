@@ -47,11 +47,19 @@ bool medium_streams_idle(void);
  * - SD*: mounts the card on demand (3 s settle + sd_card_init(), blocking)
  * - WIFI: wifi_bringup_once(exg) (ExG rails + ESP handshake, blocking)
  * - WIFI refused while SD is active/mounted and vice versa (shared pins)
+ * - USB: only while a host has the USB port open (else HW_FAIL)
  * - same medium again -> OK at once
- * @param medium data_save_medium wire value (1..5)
+ * @param medium data_save_medium wire value (1..6)
  * @param exg    BOARD_CFG_EXG_* (WiFi power sequencing)
  * @return BOARD_CFG_RESULT_*; communication_medium holds the active medium
  */
 uint8_t medium_set(uint8_t medium, uint8_t exg);
+
+/**
+ * @brief The USB host closed the port or went away (usb/usb_appl.c).
+ * Medium USB -> BLE if no stream runs; running streams keep the medium until
+ * they are stopped (checked again every second).
+ */
+void medium_usb_host_lost(void);
 
 #endif // MEDIUM_H

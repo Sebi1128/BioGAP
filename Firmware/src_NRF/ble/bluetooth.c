@@ -157,6 +157,7 @@ static void bt_receive_cb(struct bt_conn *conn, const uint8_t *const data, uint1
 
   memcpy(rx_msg.data, data, len);
   rx_msg.available = true;
+  rx_msg.src = CMD_SRC_BLE;
   rx_msg.size = len;
 
   if (k_msgq_put(&nus_rx_msgq, &rx_msg, K_NO_WAIT) != 0) {

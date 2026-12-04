@@ -57,6 +57,9 @@
 #include "core/command_dispatcher.h"
 #include "sd_card/sd_card_appl.h"
 #include "core/ble_preview.h"
+#if defined(CONFIG_BIOGAP_USB_STREAM)
+#include "usb/usb_appl.h"
+#endif
 
 #include <nrfx_spim.h>
 #include <zephyr/device.h>
@@ -495,17 +498,21 @@ static void wulpus_forward_thread(void *a, void *b, void *c)
             if (want_ble && send_buffer_free() < WULPUS_NUMBER_OF_XFERS) {
                 want_ble = false;
             }
+            /* USB gets the same 4 chunks (see below) */
+            bool want_usb  = IS_ENABLED(CONFIG_BIOGAP_USB_STREAM) && communication_medium == USB;
 
-            if (want_ble) {
-                /* Legacy 4x211-byte-chunk format, matching the existing WULPUS
-                 * receiver dongle protocol. */
+            if (want_ble || want_usb) {
                 ble_packet[WULPUS_META_CNT_OFF]     = (uint8_t)(frame_no);
                 ble_packet[WULPUS_META_CNT_OFF + 1] = (uint8_t)(frame_no >> 8);
                 ble_packet[WULPUS_META_TS_OFF]      = (uint8_t)(ts_us);
                 ble_packet[WULPUS_META_TS_OFF + 1]  = (uint8_t)(ts_us >> 8);
                 ble_packet[WULPUS_META_TS_OFF + 2]  = (uint8_t)(ts_us >> 16);
                 ble_packet[WULPUS_META_TS_OFF + 3]  = (uint8_t)(ts_us >> 24);
+            }
 
+            if (want_ble) {
+                /* Legacy 4x211-byte-chunk format, matching the existing WULPUS
+                 * receiver dongle protocol. */
                 ble_packet[0] = WULPUS_BLE_HDR_XFER_0;
                 memcpy(&ble_packet[WULPUS_SPI_OFF], m_rx_buf[base + 0].buffer, WULPUS_BYTES_PER_XFER);
                 add_data_to_send_buffer(ble_packet, WULPUS_BLE_PKT_SIZE);
@@ -522,6 +529,21 @@ static void wulpus_forward_thread(void *a, void *b, void *c)
                 memcpy(&ble_packet[WULPUS_SPI_OFF], m_rx_buf[base + 3].buffer, WULPUS_BYTES_PER_XFER);
                 add_data_to_send_buffer(ble_packet, WULPUS_BLE_PKT_SIZE);
             }
+
+#if defined(CONFIG_BIOGAP_USB_STREAM)
+            if (want_usb) {
+                /* The BLE chunks (headers 0x10-0x13) back to back, in one put:
+                 * the USB buffer takes the whole frame or nothing. */
+                static uint8_t usb_frame[WULPUS_NUMBER_OF_XFERS * WULPUS_BLE_PKT_SIZE];
+
+                for (int i = 0; i < WULPUS_NUMBER_OF_XFERS; i++) {
+                    ble_packet[0] = WULPUS_BLE_HDR_XFER_0 + i;
+                    memcpy(&ble_packet[WULPUS_SPI_OFF], m_rx_buf[base + i].buffer, WULPUS_BYTES_PER_XFER);
+                    memcpy(&usb_frame[i * WULPUS_BLE_PKT_SIZE], ble_packet, WULPUS_BLE_PKT_SIZE);
+                }
+                usb_stream_put(usb_frame, sizeof(usb_frame));
+            }
+#endif
 
 #if defined(CONFIG_WI_FI) || defined(CONFIG_NRF_SD)
             if (want_sd || want_wifi) {

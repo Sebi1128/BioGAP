@@ -250,6 +250,13 @@ if(CONFIG_SENSOR_SENSE_TRIGGER)
     )
 endif()
 
+# USB stream: CDC-ACM port as a data/command channel next to BLE.
+if(CONFIG_BIOGAP_USB_STREAM)
+    target_sources(app PRIVATE
+        usb/usb_appl.c
+    )
+endif()
+
 # Dummy sensor (synthetic data, no hardware required): sends over BLE or
 # the WiFi shield depending on CONFIG_WI_FI, handled internally by the file.
 if(CONFIG_DUMMY_SENSOR)
