@@ -64,6 +64,25 @@ int pwr_rail_config_ldo(max77654_ldo_t ldo, const char *name);
 int pwr_bsp_start();
 int pwr_charge_enable();
 
+/* Fast-charge current in steps of 7.5 mA (MAX77654 CHG_CC code + 1). The
+ * maximum is the PMIC's own (300 mA). */
+#define PWR_CHARGE_STEPS_DEFAULT (MAX77654_CHG_CC_90MA + 1)
+#define PWR_CHARGE_STEPS_MAX (MAX77654_CHG_CC_300MA + 1)
+
+/**
+ * @brief Set the fast-charge current until the next boot.
+ *
+ * Reads the register back; restores the previous current if that fails.
+ * Reads from the PMIC, so don't call it while ExG streams.
+ *
+ * @param steps 1..PWR_CHARGE_STEPS_MAX, times 7.5 mA
+ * @return 0 on success, -EINVAL, -EBUSY (PMIC in use) or -EIO
+ */
+int pwr_charge_current_set(uint8_t steps);
+
+/** @brief The fast-charge current in use, in steps of 7.5 mA. */
+uint8_t pwr_charge_current_get(void);
+
 
 /**
  * @brief Power on WULPUS shield.

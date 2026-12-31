@@ -109,9 +109,24 @@
 #define START_EMG_IMU_STREAMING 53
 #define STOP_EMG_IMU_STREAMING 54
 
+/* Battery charge current (bsp/pwr_bsp.c), firmware revision >= 'd'.
+ *   [55, steps]   exactly 2 bytes; steps: 1..40 = steps * 7.5 mA,
+ *                 CHARGE_CURRENT_READ = change nothing
+ *   reply [0x37, result, steps, default_steps, max_steps, 0xAA], steps = in use
+ * - the default is used after every boot (not persisted)
+ * - 0x37 is not a data header (check again when adding sensors) */
+#define CHARGE_CURRENT 55
+#define CHARGE_CURRENT_REPLY 0x37
+#define CHARGE_CURRENT_READ 0xFF
+
+#define CHARGE_CURRENT_RESULT_OK 1
+#define CHARGE_CURRENT_RESULT_BUSY 2     /* a stream is running, nothing changed */
+#define CHARGE_CURRENT_RESULT_HW_FAIL 3  /* PMIC write not confirmed, old value restored */
+#define CHARGE_CURRENT_RESULT_INVALID 4  /* out of range, nothing changed */
+
 /* Sense-Trigger (sensors/sense_trigger/): external sync I/O. 44-51 are taken
- * by mmWave (ble_commands.h), 52 by SET_BOARD_CONFIG, 53/54 by EMG + IMU, 55/56
- * left free. Payload bytes are 1-based, never 0x00 -- see
+ * by mmWave (ble_commands.h), 52 by SET_BOARD_CONFIG, 53/54 by EMG + IMU, 55 by
+ * CHARGE_CURRENT, 56 left free. Payload bytes are 1-based, never 0x00 -- see
  * sense_trigger_appl.h. Sense packets use header 0x58. */
 #define START_SENSE_STREAMING 57
 #define STOP_SENSE_STREAMING 58

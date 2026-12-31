@@ -69,7 +69,7 @@
 #define FIRMWARE_VERSION '2'
 
 /** @brief Firmware minor revision */
-#define FIRMWARE_REVISION 'c'
+#define FIRMWARE_REVISION 'd'
 
 /** @brief Hardware major version */
 #define HARDWARE_VERSION '2'

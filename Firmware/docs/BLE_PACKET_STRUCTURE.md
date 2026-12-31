@@ -533,6 +533,7 @@ characteristic, optionally followed by a config payload. Defined in
 | 52 | `SET_BOARD_CONFIG` | `[1]` medium 1 BLE / 2 WiFi / 3 SD / 4 SD + BLE / 5 SD + BLE preview; `[2]` ExG 1 EMG / 2 EEG / 3 none; exactly 3 bytes | → `[0x34, result, active_medium]`; result 1 OK / 2 busy / 3 HW missing or bring-up failed / 4 not compiled in; only while idle, BLE at boot |
 | 53 | `START_EMG_IMU_STREAMING` | `[1..5]`: ADS config | start EMG + IMU (synced); EMG + US + IMU: WULPUS sequence (41 …) first |
 | 54 | `STOP_EMG_IMU_STREAMING` | — | stop EMG + IMU |
+| 55 | `CHARGE_CURRENT` | `[1]`: 1–40 (× 7.5 mA) or 255 = read; exactly 2 bytes | → `[0x37, result, steps, default, max, 0xAA]`; result 1 OK / 2 busy / 3 PMIC failed / 4 out of range; default (12 = 90 mA) after boot |
 | 57 | `START_SENSE_STREAMING` | `[1]`: edge 1/2/3 (rising/falling/both, default 1); `[2]` optional TRIGGER level 1 = low, 2 = high | arm SENSE, then set TRIGGER |
 | 58 | `STOP_SENSE_STREAMING` | `[1]` optional TRIGGER level 1 = low, 2 = high | set TRIGGER, disarm SENSE, flush events |
 | *any other* | (unrecognised) | full payload | treated as raw WULPUS MSP430 config |
@@ -707,7 +708,7 @@ untruncated values and its header does not collide with WULPUS chunk headers.
 |---|---|---|---|
 | 0 | Command echo (`29`) | uint8 | — |
 | 1 | `FIRMWARE_VERSION` | uint8 (ASCII) | `'2'` |
-| 2 | `FIRMWARE_REVISION` | uint8 (ASCII) | `'c'` |
+| 2 | `FIRMWARE_REVISION` | uint8 (ASCII) | `'d'` |
 | 3 | Tail | uint8 | `0xAA` |
 
 ### Available sensors — response to command 28 (4 bytes)

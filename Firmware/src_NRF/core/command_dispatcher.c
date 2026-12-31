@@ -32,12 +32,14 @@
 #include <zephyr/logging/log.h>
 #include "ble/ble_appl.h"
 #include "ble/bluetooth.h"
+#include "bsp/pwr_bsp.h"
 #include "sensors/eeg/eeg_appl.h"
 #include "sensors/emg/emg_appl.h"
 #include "sensors/imu/imu_appl.h"
 #include "sensors/mic/mic_appl.h"
 #include "sensors/dummy_sensor/dummy_sensor_appl.h"
 #include "sd_card/sd_card_appl.h"
+#include "afe/ads_defs.h"
 #include "core/ble_preview.h"
 #include "core/medium.h"
 
@@ -165,6 +167,31 @@ void handle_connectivity_command(const uint8_t *data, uint16_t size) {
     dispatch_data(reply, sizeof(reply));
     break;
   }
+
+  /* Exact length only, as for SET_BOARD_CONFIG */
+  case CHARGE_CURRENT: {
+    if (size != 2) {
+      goto not_a_command;
+    }
+    uint8_t result = CHARGE_CURRENT_RESULT_OK;
+    if (data[1] != CHARGE_CURRENT_READ) {
+      if (data[1] < 1 || data[1] > PWR_CHARGE_STEPS_MAX) {
+        result = CHARGE_CURRENT_RESULT_INVALID;
+      } else if (!medium_streams_idle()) {
+        /* The read-back is a PMIC I2C read, which disturbs ExG signals */
+        result = CHARGE_CURRENT_RESULT_BUSY;
+      } else if (pwr_charge_current_set(data[1]) != 0) {
+        result = CHARGE_CURRENT_RESULT_HW_FAIL;
+      }
+    }
+    uint8_t reply[] = {CHARGE_CURRENT_REPLY,       result,
+                       pwr_charge_current_get(),   PWR_CHARGE_STEPS_DEFAULT,
+                       PWR_CHARGE_STEPS_MAX,       BLE_PCK_TAILER};
+    LOG_INF("CHARGE_CURRENT %u: result %u, in use %u", data[1], result, reply[2]);
+    dispatch_data(reply, sizeof(reply));
+    break;
+  }
+
   case REQUEST_BATTERY_STATE:
     LOG_DBG("Ping REQUEST_BATTERY_STATE");
     size_t out_len = 0;
