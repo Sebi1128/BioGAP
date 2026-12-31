@@ -97,6 +97,9 @@
 /* [52, medium, exg] -> reply [0x34, result, active_medium], see
  * core/connectivity_commands.h */
 #define SET_BOARD_CONFIG 52
+/* [55, steps] -> reply [0x37, result, steps, default, max, 0xAA], see
+ * core/connectivity_commands.h */
+#define CHARGE_CURRENT 55
 /* Sense-Trigger, mirrored from core/connectivity_commands.h */
 #define START_SENSE_STREAMING 57
 #define STOP_SENSE_STREAMING 58

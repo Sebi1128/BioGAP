@@ -26,7 +26,8 @@ bsp/
 |----------|-------------|
 | `pwr_init()` | Initialize PMIC I2C communication |
 | `pwr_bsp_start()` | Configure all PMIC rails (SBB0-2, LDO0-1) |
-| `pwr_charge_enable()` | Enable battery charging (285mA input, 90mA fast-charge, 4.2V CV) |
+| `pwr_charge_enable()` | Enable battery charging (475mA input, 90mA fast-charge, 4.2V CV) |
+| `pwr_charge_current_set(steps)` | Change the fast-charge current until the next boot (× 7.5mA, command 55) |
 | `pwr_bsp_soft_rst_cb()` | Soft-reset button GPIO interrupt handler |
 | `gap9_pwr(on)` | Power on/off the GAP9 co-processor via I2C |
 

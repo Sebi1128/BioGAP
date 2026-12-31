@@ -41,6 +41,7 @@ The BioGAP firmware uses a custom command protocol over the Nordic UART Service 
 | 52 | `SET_BOARD_CONFIG` | Select the communication medium, only while idle; payload `[1]` medium 1 BLE / 2 WiFi / 3 SD / 4 SD + BLE / 5 SD + BLE preview, `[2]` ExG 1 EMG / 2 EEG / 3 none (WiFi power sequencing); exactly 3 bytes. Reply `[0x34, result, active_medium]`, result 1 OK / 2 busy (stream running) / 3 HW missing or bring-up failed / 4 not compiled in. BLE at every boot |
 | 53 | `START_EMG_IMU_STREAMING` | Start EMG + IMU together (sync barrier); payload: 5-byte ADS config. For EMG + US + IMU, send the WULPUS sequence (41 + MSP430 packages) first |
 | 54 | `STOP_EMG_IMU_STREAMING` | Stop EMG + IMU |
+| 55 | `CHARGE_CURRENT` | Read or set the battery charge current; `[1]` 1–40 (× 7.5 mA) or 255 = read only; exactly 2 bytes. See [Battery charge current](#battery-charge-current) |
 | 57 | `START_SENSE_STREAMING` | Arm the Sense-Trigger SENSE input; `[1]` edge 1/2/3 (rising/falling/both), optional `[2]` TRIGGER level 1 = low / 2 = high (`CONFIG_SENSOR_SENSE_TRIGGER`) |
 | 58 | `STOP_SENSE_STREAMING` | Optional `[1]` TRIGGER level, then disarm SENSE and flush remaining events |
 | 60, 61 | – | Used on USB only, see [SD card files over USB](#sd-card-files-over-usb). Don't assign them |
@@ -48,6 +49,24 @@ The BioGAP firmware uses a custom command protocol over the Nordic UART Service 
 The canonical list is [`ble/ble_commands.h`](../../Firmware/src_NRF/ble/ble_commands.h) — check it before
 assigning a new code, since several of the codes above only exist in
 shield-specific builds and are easy to miss.
+
+## Battery charge current
+
+`[55, steps]` sets the fast-charge current to steps × 7.5 mA (1–40, up to the PMIC's 300 mA);
+`[55, 255]` only reads it. Reply, always 6 bytes:
+
+`[0x37, result, steps in use, default steps, max steps, 0xAA]`
+
+- Result: 1 OK / 2 busy (a stream is running) / 3 PMIC busy or did not confirm the value / 4 out of range.
+  With 2–4 the previous current stays.
+- The board charges with the default (12 steps = 90 mA) after every boot; the value is not stored.
+- Above the default, the PMIC regulates VSYS to 4.4 V instead of 4.7 V while USB is plugged in;
+  otherwise the voltage drop on USB makes it cut the charge current.
+- Unplugging USB resets the PMIC's input limit to 95 mA for the whole board. The firmware restores it
+  about 5–25 s after plugging in, or after the stream if one runs that blocks PMIC reads (ExG).
+- The board does not know its battery: the host must keep the current within the battery's rating.
+- Firmware revision `d` or later (command 29 → `2d`). Older firmware may pass a 55 on as WULPUS
+  config, so check the revision before sending it.
 
 ## SD card files over USB
 
